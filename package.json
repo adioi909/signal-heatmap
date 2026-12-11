@@ -1,0 +1,13 @@
+{
+  "name": "signal-heatmap",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Wi-Fi + Bluetooth signal heatmap mapper PWA (listen-only) with a Termux Wi-Fi helper",
+  "scripts": {
+    "test": "node --test tests/core.test.js tests/sources.test.js && python3 tests/test_helper.py",
+    "test:unit": "node --test tests/core.test.js tests/sources.test.js",
+    "test:helper": "python3 tests/test_helper.py",
+    "e2e": "node tests/e2e-demo.js",
+    "serve": "python3 -m http.server 8080"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "Signal Heatmap",
+  "short_name": "Heatmap",
+  "description": "Wi-Fi + Bluetooth signal heatmap mapper with a dBm layer. Listen-only.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#06090d",
+  "theme_color": "#06090d",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
