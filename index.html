@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06090d">
+<meta name="description" content="Wi-Fi + Bluetooth signal heatmap mapper. Listen-only.">
+<title>Signal Heatmap</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◉</span> Signal Heatmap <span id="app-ver" class="ver">v1.0.0</span></div>
+  <div class="chips">
+    <span id="chip-wifi" class="chip" title="Wi-Fi (Termux helper)">Wi-Fi</span>
+    <span id="chip-ble" class="chip" title="Bluetooth scan">BLE</span>
+    <span id="chip-gps" class="chip" title="GPS">GPS</span>
+    <span id="chip-demo" class="chip demo hidden">DEMO</span>
+  </div>
+</header>
+
+<main>
+  <!-- SURVEY -->
+  <section id="view-survey" class="view active">
+    <div class="targetbar">
+      <button id="btn-target" class="target" title="Choose what the heatmap shows"><span class="lbl">Showing</span> <b id="target-label">Strongest of all</b> ▸</button>
+      <span id="session-label" class="muted">No session</span>
+    </div>
+    <div id="stage" class="stage">
+      <div id="map" class="map hidden"><canvas id="map-heat" class="overlay"></canvas></div>
+      <div id="grid-wrap" class="grid-wrap hidden"><canvas id="grid-canvas"></canvas></div>
+      <div id="stage-empty" class="stage-empty">
+        <p><b>Start here:</b> open <b>Sessions</b> and create a GPS map or indoor grid survey, or tap <b>Demo</b> to try it with simulated signals.</p>
+        <button id="btn-quick-demo" class="btn big accent">Try Demo</button>
+      </div>
+      <div class="legend"><span>-100</span><div id="legend-bar" class="bar"></div><span>-40 dBm</span></div>
+      <div id="toast" class="toast hidden"></div>
+    </div>
+    <div class="stats"><span id="stat-samples">0 samples</span><span id="stat-pos">—</span><span id="stat-now">—</span></div>
+    <div class="layers">
+      <button id="btn-heat" class="tog on">Heat</button>
+      <button id="btn-dbm" class="tog on">dBm</button>
+      <button id="btn-dots" class="tog on">Dots</button>
+      <button id="btn-locate" class="tog">Locate</button>
+      <button id="btn-center" class="tog">◎</button>
+    </div>
+    <div class="controls">
+      <button id="btn-survey" class="btn big go">▶ Start</button>
+      <button id="btn-sample" class="btn big hidden">Sample cell</button>
+      <button id="btn-auto" class="btn big tog hidden">Auto</button>
+    </div>
+  </section>
+
+  <!-- SIGNALS -->
+  <section id="view-signals" class="view">
+    <div class="row wrap">
+      <button class="btn pick" data-kind="strongest">Strongest of all</button>
+      <button class="btn pick" data-kind="allwifi">All Wi-Fi</button>
+      <button class="btn pick" data-kind="allble">All Bluetooth</button>
+    </div>
+    <div class="row wrap seg" id="band-seg">
+      <span class="muted">Band:</span>
+      <button class="btn small band on" data-band="">All</button>
+      <button class="btn small band" data-band="2.4">2.4</button>
+      <button class="btn small band" data-band="5">5</button>
+      <button class="btn small band" data-band="6">6 GHz</button>
+    </div>
+    <input id="sig-search" class="input" placeholder="Filter by name / MAC…" autocomplete="off">
+    <p class="muted small">Tap a row to map that one network or device. Tap <b>SSID</b> to map every access point with that name. Bluetooth IDs are per-site tokens and many phones rotate them, so treat them as temporary.</p>
+    <div id="sig-list" class="sig-list"><p class="muted">Nothing heard yet. Start a survey (or Demo) to listen.</p></div>
+  </section>
+
+  <!-- SESSIONS -->
+  <section id="view-sessions" class="view">
+    <h2>New survey</h2>
+    <div class="form">
+      <label>Name <input id="ns-name" class="input" placeholder="e.g. Shop yard 10DEC"></label>
+      <div class="row seg">
+        <button id="ns-gps" class="btn on">GPS map (outdoor)</button>
+        <button id="ns-grid" class="btn">Indoor grid</button>
+      </div>
+      <div id="ns-grid-opts" class="hidden">
+        <div class="row">
+          <label>Rows <input id="ns-rows" class="input num" type="number" min="1" max="60" value="8"></label>
+          <label>Cols <input id="ns-cols" class="input num" type="number" min="1" max="60" value="10"></label>
+          <label>Cell <input id="ns-cell" class="input num" type="number" min="0.5" step="0.5" value="5"></label>
+          <label>Unit <select id="ns-unit" class="input"><option value="ft">ft</option><option value="m">m</option></select></label>
+        </div>
+        <label>Background (floor plan or photo, optional) <input id="ns-bg" type="file" accept="image/*"></label>
+      </div>
+      <button id="btn-new" class="btn big accent">Create &amp; open</button>
+    </div>
+    <h2>Saved sessions</h2>
+    <div class="row wrap">
+      <label class="btn">Import CSV / GeoJSON / WiGLE <input id="imp-file" type="file" accept=".csv,.geojson,.json,text/csv,application/json" hidden></label>
+    </div>
+    <div id="sess-list" class="sess-list"></div>
+  </section>
+
+  <!-- SETUP -->
+  <section id="view-setup" class="view">
+    <h2>Sources</h2>
+    <div class="card">
+      <div class="row between"><b>Wi-Fi (Termux helper)</b> <label class="sw"><input id="set-wifi" type="checkbox"> use</label></div>
+      <label>Helper URL <input id="set-url" class="input" value="http://127.0.0.1:8765"></label>
+      <label>Poll every (ms) <input id="set-poll" class="input num" type="number" min="1000" step="500" value="2500"></label>
+      <div class="row"><button id="btn-test-helper" class="btn">Test helper</button><span id="helper-status" class="muted small"></span></div>
+    </div>
+    <div class="card">
+      <div class="row between"><b>Bluetooth LE scan</b> <label class="sw"><input id="set-ble" type="checkbox"> use</label></div>
+      <p id="ble-avail" class="small"></p>
+    </div>
+    <div class="card">
+      <b>Demo mode</b>
+      <p class="small muted">Simulated access points, beacons and a walk around a 70 × 50 m yard. Nothing real is scanned.</p>
+      <button id="btn-demo" class="btn">Turn Demo on</button>
+    </div>
+    <h2>Heatmap</h2>
+    <div class="card">
+      <label>Opacity <span id="v-opacity"></span><input id="set-opacity" type="range" min="0.1" max="1" step="0.05"></label>
+      <label>Spread radius, map (m) <span id="v-radius"></span><input id="set-radius" type="range" min="3" max="60" step="1"></label>
+      <label>Spread radius, grid (cells) <span id="v-gradius"></span><input id="set-gradius" type="range" min="1" max="8" step="0.5"></label>
+      <label>Smoothness (IDW power) <span id="v-power"></span><input id="set-power" type="range" min="1" max="4" step="0.5"></label>
+      <label>Map bin size (m) <span id="v-bin"></span><input id="set-bin" type="range" min="1" max="15" step="1"></label>
+      <div class="row seg"><span class="muted">dBm per spot:</span><button id="agg-avg" class="btn small">Average</button><button id="agg-max" class="btn small">Max</button></div>
+      <label class="sw"><input id="set-dead" type="checkbox"> Show "not heard" as dead zone (-100 dBm)</label>
+      <label>Ignore GPS fixes worse than (m) <span id="v-acc"></span><input id="set-acc" type="range" min="5" max="100" step="5"></label>
+    </div>
+    <h2>Help</h2>
+    <div class="card small">
+      <p><b>Wi-Fi</b> needs the small Termux helper running on this phone (Chrome can't read Wi-Fi scans itself). In Developer options turn <b>Wi-Fi scan throttling OFF</b>, and keep Location on.</p>
+      <p><b>Bluetooth</b> needs <code>chrome://flags/#enable-experimental-web-platform-features</code> set to Enabled.</p>
+      <p><a href="manual.html">Full manual &amp; setup steps</a> · <a href="https://github.com/adioi909/signal-heatmap">Source on GitHub</a></p>
+      <p class="muted">Listen-only: this app never joins, connects to or transmits to any network or device. Map tiles © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-view="survey" class="on">Survey</button>
+  <button data-view="signals">Signals</button>
+  <button data-view="sessions">Sessions</button>
+  <button data-view="setup">Setup</button>
+</nav>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="js/core.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/sources.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/heatmap.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
