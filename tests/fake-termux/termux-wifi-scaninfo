@@ -1,0 +1,11 @@
+#!/bin/sh
+MODE=$(cat "$FAKE_DIR/mode" 2>/dev/null)
+UP=$(cut -d' ' -f1 /proc/uptime | cut -d. -f1)
+case "$MODE" in
+  error) echo '{"API_ERROR":"Location needs to be enabled on the device"}' ;;
+  empty) ;;
+  garbage) echo 'not json at all' ;;
+  *) T=$(( (UP - 2) * 1000000 )); OLD=$(( (UP - 120) * 1000000 ))
+     echo "[{\"bssid\":\"AA:BB:CC:DD:EE:01\",\"frequency_mhz\":2437,\"rssi\":-48,\"ssid\":\"Shop-WiFi\",\"timestamp\":$T,\"channel_bandwidth_mhz\":20},
+            {\"bssid\":\"aa:bb:cc:dd:ee:02\",\"frequency_mhz\":5180,\"rssi\":-71,\"ssid\":\"Shop-WiFi\",\"timestamp\":$OLD,\"channel_bandwidth_mhz\":80,\"center_frequency_mhz\":5210,\"capabilities\":\"[WPA2-PSK-CCMP][ESS]\"}]" ;;
+esac
